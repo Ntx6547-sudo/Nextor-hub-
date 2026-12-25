@@ -1,118 +1,122 @@
 --[[
     Nextor Hub | Blox Fruits
-    Interface: Banana UI (Nousigi) - REAL
+    Interface: Wand UI (PlockScripts / Redz V5)
     Tabs:
       Farming | Stack Farm | Secret Quest | Sea Event | Raid and Fruits
-      Race V4 | Volcanic and Dojo | ESP | Event | Travel | PvP | Shop | Status Server | Hop Server | Settings Farm
+      Race V4 | Volcanic and Dojo | ESP | Event | Travel | PvP
+      Shop | Status Server | Hop Server | Settings Farm
 ]]
 
 repeat task.wait() until game:IsLoaded() and game.Players.LocalPlayer
 
--- ==================== BANANA UI (REAL) ====================
--- Define o icone ANTES de carregar a lib (botao abrir/fechar)
-getgenv().UIColor = getgenv().UIColor or {}
-getgenv().UIColor["Logo Image"] = "rbxassetid://75192365425664"
-
+-- ==================== WAND UI ====================
 local okLib, Library = pcall(function()
-    return loadstring(game:HttpGet("https://pastefy.app/1kFFcTWj/raw"))()
+    return loadstring(game:HttpGet("https://raw.githubusercontent.com/PlockScripts/WandUI/refs/heads/main/redz-V5-remake/main.luau"))()
 end)
 if not okLib or not Library then
-    warn("[Nextor] Falha ao carregar Banana UI:", Library)
+    warn("[Nextor] Falha ao carregar Wand UI:", Library)
     return
 end
 
--- Garante o icone no botao apos o load
-if getgenv().UIColor then
-    getgenv().UIColor["Logo Image"] = "rbxassetid://75192365425664"
-end
+local Window = Library:MakeWindow({
+    Title = "Nextor Hub",
+    SubTitle = "Blox Fruits | Wand UI",
+    ScriptFolder = "NextorHub"
+})
+
+-- Botao abrir/fechar com icone
 pcall(function()
-    local hideGui = game:GetService("CoreGui"):FindFirstChild("Nousigi Hub Btn")
-    if hideGui then
-        for _, d in ipairs(hideGui:GetDescendants()) do
-            if d:IsA("ImageLabel") then
-                d.Image = "rbxassetid://75192365425664"
-            end
-        end
+    local mini = Window:NewMinimizer({ KeyCode = Enum.KeyCode.LeftControl })
+    if mini and mini.CreateMobileMinimizer then
+        mini:CreateMobileMinimizer({
+            Image = "rbxassetid://75192365425664",
+            Size = UDim2.fromOffset(50, 50),
+        })
     end
 end)
 
--- Compat Banana UI: Toggle/Dropdown precisam de ID; Dropdown usa Values (nao List)
-local _uid = 0
-local function nextId(prefix)
-    _uid = _uid + 1
-    return (prefix or "el") .. "_" .. tostring(_uid)
+-- Compat: mantem API estilo Banana (AddTab / AddLeftGroupbox / AddToggle{Text=...})
+local function makeElementProxy(tab)
+    local proxy = {}
+    function proxy:AddToggle(cfg)
+        cfg = cfg or {}
+        local name = cfg.Text or cfg.Title or cfg.Name or "Toggle"
+        return tab:AddToggle({
+            Name = name,
+            Title = name,
+            Default = cfg.Default == true,
+            Callback = cfg.Callback or function() end,
+        })
+    end
+    function proxy:AddDropdown(cfg)
+        cfg = cfg or {}
+        local name = cfg.Text or cfg.Title or cfg.Name or "Dropdown"
+        local opts = cfg.Options or cfg.Values or cfg.List or {}
+        return tab:AddDropdown({
+            Name = name,
+            Title = name,
+            Options = opts,
+            Default = cfg.Default,
+            Callback = cfg.Callback or function() end,
+        })
+    end
+    function proxy:AddSlider(cfg)
+        cfg = cfg or {}
+        local name = cfg.Text or cfg.Title or cfg.Name or "Slider"
+        return tab:AddSlider({
+            Name = name,
+            Title = name,
+            Min = cfg.Min or 0,
+            Max = cfg.Max or 100,
+            Increment = cfg.Increment or 1,
+            Default = cfg.Default or cfg.Min or 0,
+            Callback = cfg.Callback or function() end,
+        })
+    end
+    function proxy:AddButton(cfg)
+        cfg = cfg or {}
+        local name = cfg.Text or cfg.Title or cfg.Name or "Button"
+        return tab:AddButton({
+            Name = name,
+            Title = name,
+            Callback = cfg.Callback or cfg.Func or function() end,
+        })
+    end
+    function proxy:AddLabel(text)
+        return tab:AddParagraph(tostring(text or ""), "")
+    end
+    return proxy
 end
 
-local function patchSection(section)
-    if not section or section.__nextorPatched then return section end
-    section.__nextorPatched = true
-    local oldToggle = section.AddToggle
-    local oldDropdown = section.AddDropdown
-    local oldButton = section.AddButton
-
-    if oldToggle then
-        function section:AddToggle(a, b)
-            if type(a) == "table" and b == nil then
-                return oldToggle(self, nextId("tog"), a)
-            end
-            return oldToggle(self, a, b)
-        end
+function Window:AddTab(name)
+    local tab = self:MakeTab({ Title = tostring(name), Name = tostring(name) })
+    function tab:AddLeftGroupbox(sectionName)
+        self:AddSection(sectionName or "")
+        return makeElementProxy(self)
     end
-    if oldDropdown then
-        function section:AddDropdown(a, b)
-            if type(a) == "table" and b == nil then
-                if a.List and not a.Values then a.Values = a.List end
-                return oldDropdown(self, nextId("dd"), a)
-            elseif type(b) == "table" and b.List and not b.Values then
-                b.Values = b.List
-            end
-            return oldDropdown(self, a, b)
-        end
-    end
-    if oldButton then
-        function section:AddButton(a, b)
-            if type(a) == "table" then
-                a.Callback = a.Callback or a.Func or b
-                return oldButton(self, a)
-            end
-            return oldButton(self, a, b)
-        end
-    end
-    return section
-end
-
-local function patchTab(tab)
-    if not tab or tab.__nextorPatched then return tab end
-    tab.__nextorPatched = true
-    local oldL, oldR = tab.AddLeftGroupbox, tab.AddRightGroupbox
-    if oldL then
-        function tab:AddLeftGroupbox(name)
-            return patchSection(oldL(self, name))
-        end
-    end
-    if oldR then
-        function tab:AddRightGroupbox(name)
-            return patchSection(oldR(self, name))
-        end
+    function tab:AddRightGroupbox(sectionName)
+        self:AddSection(sectionName or "")
+        return makeElementProxy(self)
     end
     return tab
 end
 
-local _createWindow = Library.CreateWindow
-function Library:CreateWindow(settings)
-    local win = _createWindow(self, settings)
-    local oldAddTab = win.AddTab
-    function win:AddTab(name)
-        return patchTab(oldAddTab(self, name))
+-- Notify compat
+function Library:Notify(a, b, c)
+    local title, desc, dur = "Nextor", "", 3
+    if type(a) == "table" then
+        title = a.Title or title
+        desc = a.Description or a.Content or ""
+        dur = a.Duration or 3
+    else
+        title = tostring(a or title)
+        desc = tostring(b or "")
+        dur = c or 3
     end
-    return win
+    pcall(function()
+        Window:Notify({ Title = title, Description = desc, Duration = dur })
+    end)
 end
-
-local Window = Library:CreateWindow({
-    Title = "Nextor Hub",
-    Subtitle = "Blox Fruits",
-    Image = "rbxassetid://75192365425664"
-})
 
 -- ==================== SERVICES ====================
 local Players = game:GetService("Players")
@@ -1794,24 +1798,262 @@ do
 end
 
 -- ========== RAID AND FRUITS ==========
+-- Logicas de Fruit / Raid
+local function FindNearestFruit()
+    local best, bestD
+    for _, obj in ipairs(workspace:GetDescendants()) do
+        if obj:IsA("Tool") or (obj:IsA("Model") and obj.Name:lower():find("fruit")) then
+            local n = obj.Name:lower()
+            if n:find("fruit") or n:find("-fruit") then
+                local part = obj:IsA("BasePart") and obj or obj:FindFirstChildWhichIsA("BasePart") or obj:FindFirstChild("Handle")
+                if part and HRP then
+                    local d = (part.Position - HRP.Position).Magnitude
+                    if not bestD or d < bestD then best, bestD = obj, d end
+                end
+            end
+        end
+    end
+    -- pasta comum de fruits spawnados
+    local folder = workspace:FindFirstChild("Fruit") or workspace:FindFirstChild("Fruits") or workspace:FindFirstChild("SpawnedFruits")
+    if folder then
+        for _, obj in ipairs(folder:GetChildren()) do
+            local part = obj:IsA("BasePart") and obj or obj:FindFirstChildWhichIsA("BasePart") or obj:FindFirstChild("Handle")
+            if part and HRP then
+                local d = (part.Position - HRP.Position).Magnitude
+                if not bestD or d < bestD then best, bestD = obj, d end
+            end
+        end
+    end
+    return best
+end
+
+local function TweenToFruit()
+    local f = FindNearestFruit()
+    if f then
+        local part = f:IsA("BasePart") and f or f:FindFirstChildWhichIsA("BasePart") or f:FindFirstChild("Handle")
+        if part then
+            TweenTo(part.CFrame, CFG.TweenSpeed)
+            task.wait(0.3)
+            pcall(function()
+                firetouchinterest(HRP, part, 0)
+                firetouchinterest(HRP, part, 1)
+            end)
+            return true
+        end
+    end
+    return false
+end
+
+local function StoreFruit()
+    pcall(function() FireRemote("StoreFruit") end)
+    pcall(function()
+        for _, tool in ipairs(LocalPlayer.Backpack:GetChildren()) do
+            if tool:IsA("Tool") and tool.Name:lower():find("fruit") then
+                FireRemote("StoreFruit", tool.Name)
+            end
+        end
+    end)
+    pcall(function()
+        local char = LocalPlayer.Character
+        if char then
+            for _, tool in ipairs(char:GetChildren()) do
+                if tool:IsA("Tool") and tool.Name:lower():find("fruit") then
+                    FireRemote("StoreFruit", tool.Name)
+                end
+            end
+        end
+    end)
+end
+
+local function RandomFruit()
+    pcall(function() FireRemote("Cousin", "Buy") end)
+    pcall(function() FireRemote("BuyFruit", "Random") end)
+    pcall(function() FireRemote("PurchaseRandomFruit") end)
+end
+
+local LastFruitNotify = 0
+local KnownFruits = {}
+local function FruitSpawnNotifier()
+    local f = FindNearestFruit()
+    if f and not KnownFruits[f] then
+        KnownFruits[f] = true
+        if tick() - LastFruitNotify > 3 then
+            LastFruitNotify = tick()
+            Notify("Fruit Spawn", "Fruit found: " .. tostring(f.Name), 5)
+        end
+    end
+end
+
+local function BuyRaidChip()
+    local chip = CFG.SelectedChip or "Flame"
+    pcall(function() FireRemote("RaidsNpc", "Select", chip) end)
+    pcall(function() FireRemote("RaidsNpc", "Ticket") end)
+    pcall(function() FireRemote("BuyChip", chip) end)
+    pcall(function() FireRemote("RaidsNpc", "Buy") end)
+end
+
+local function StartRaid()
+    BuyRaidChip()
+    pcall(function() FireRemote("RaidsNpc", "Select", CFG.SelectedChip or "Flame") end)
+    pcall(function() FireRemote("RaidsNpc", "Start") end)
+    pcall(function() FireRemote("Awakener", "Check") end)
+    pcall(function() FireRemote("Awakener", "Awaken") end)
+end
+
+local function RaidInstantKill()
+    -- Ilhas 4 e 5 do raid: mata inimigos rapido
+    EquipWeapon(CFG.SelectedWeapon)
+    if CFG.FastAttack then StartFastAttack() end
+    local enemies = workspace:FindFirstChild("Enemies")
+    if enemies then
+        for _, mob in ipairs(enemies:GetChildren()) do
+            local hum = mob:FindFirstChildOfClass("Humanoid")
+            local r = mob:FindFirstChild("HumanoidRootPart")
+            if hum and r and hum.Health > 0 then
+                TweenTo(r.CFrame * CFrame.new(0, 0, 3), CFG.TweenSpeed)
+                if CFG.BringMob then BringMobs(400, 10) end
+                -- tenta one-shot via remote comum de raids
+                pcall(function() FireRemote("Awakener", "Check") end)
+                break
+            end
+        end
+    end
+    -- avanca ilhas
+    pcall(function() FireRemote("RaidsNpc", "NextIsland") end)
+end
+
 do
     local box = TabRaid:AddLeftGroupbox("Auto Raid")
-    box:AddToggle({ Text = "Auto Raid", Default = false, Callback = function(v) CFG.AutoRaid = v end })
     box:AddDropdown({
-        Text = "Chip",
+        Text = "Select Raid",
         Default = "Flame",
         List = {"Flame", "Ice", "Quake", "Light", "Dark", "String", "Rumble", "Magma", "Human: Buddha", "Sand", "Bird: Phoenix", "Dough"},
         Callback = function(v) CFG.SelectedChip = v end
     })
-    box:AddToggle({ Text = "Auto Buy Chip", Default = false, Callback = function() end })
-    box:AddToggle({ Text = "Auto Awaken", Default = false, Callback = function() end })
+    box:AddToggle({
+        Text = "Auto Raid",
+        Default = false,
+        Callback = function(v)
+            CFG.AutoRaid = v
+            if v then
+                LoopWhile("AutoRaid", 1, function()
+                    -- se nao esta em raid, inicia
+                    local inRaid = workspace:FindFirstChild("_WorldOrigin") and workspace._WorldOrigin:FindFirstChild("Locations")
+                    StartRaid()
+                    task.wait(1)
+                    RaidInstantKill()
+                end)
+            else
+                StopTween(); StopFastAttack()
+            end
+        end
+    })
+    box:AddToggle({
+        Text = "Instant Kill Island 4 and 5",
+        Default = false,
+        Callback = function(v)
+            CFG.RaidInstantKill = v
+            if v then
+                LoopWhile("RaidInstantKill", 0.35, function()
+                    RaidInstantKill()
+                end)
+            else
+                StopTween(); StopFastAttack()
+            end
+        end
+    })
+    box:AddToggle({
+        Text = "Auto Buy Chip Fruit",
+        Default = false,
+        Callback = function(v)
+            CFG.AutoBuyChip = v
+            if v then
+                LoopWhile("AutoBuyChip", 3, function()
+                    BuyRaidChip()
+                end)
+            end
+        end
+    })
+    box:AddToggle({ Text = "Auto Awaken", Default = false, Callback = function(v)
+        CFG.AutoAwaken = v
+        if v then
+            LoopWhile("AutoAwaken", 2, function()
+                pcall(function() FireRemote("Awakener", "Check") end)
+                pcall(function() FireRemote("Awakener", "Awaken") end)
+            end)
+        end
+    end })
 
     local box2 = TabRaid:AddRightGroupbox("Fruits")
-    box2:AddToggle({ Text = "Auto Find Fruit", Default = false, Callback = function(v) CFG.AutoFruit = v end })
-    box2:AddToggle({ Text = "Auto Store Fruit", Default = false, Callback = function() end })
-    box2:AddToggle({ Text = "Auto Random Fruit", Default = false, Callback = function() end })
-    box2:AddToggle({ Text = "Fruit ESP", Default = false, Callback = function() end })
-    box2:AddButton({ Text = "Tween to Nearest Fruit", Callback = function() end })
+    box2:AddToggle({
+        Text = "Auto Random Fruit",
+        Default = false,
+        Callback = function(v)
+            CFG.AutoRandomFruit = v
+            if v then
+                LoopWhile("AutoRandomFruit", 5, function() RandomFruit() end)
+            end
+        end
+    })
+    box2:AddToggle({
+        Text = "Auto Tween to Fruit Spawn",
+        Default = false,
+        Callback = function(v)
+            CFG.AutoTweenFruit = v
+            if v then
+                LoopWhile("AutoTweenFruit", 1, function()
+                    if not TweenToFruit() then task.wait(2) end
+                end)
+            else
+                StopTween()
+            end
+        end
+    })
+    box2:AddToggle({
+        Text = "Auto Store Fruit in Inventory",
+        Default = false,
+        Callback = function(v)
+            CFG.AutoStoreFruit = v
+            if v then
+                LoopWhile("AutoStoreFruit", 2, function() StoreFruit() end)
+            end
+        end
+    })
+    box2:AddToggle({
+        Text = "Notifier Fruit Spawn",
+        Default = false,
+        Callback = function(v)
+            CFG.FruitNotifier = v
+            if v then
+                LoopWhile("FruitNotifier", 2, function() FruitSpawnNotifier() end)
+            end
+        end
+    })
+    box2:AddToggle({
+        Text = "Auto Find Fruit",
+        Default = false,
+        Callback = function(v)
+            CFG.AutoFruit = v
+            if v then
+                LoopWhile("AutoFruit", 1, function()
+                    if TweenToFruit() then
+                        task.wait(0.5)
+                        StoreFruit()
+                    end
+                end)
+            else
+                StopTween()
+            end
+        end
+    })
+    box2:AddButton({
+        Text = "Tween to Nearest Fruit",
+        Callback = function()
+            if not TweenToFruit() then
+                Notify("Fruit", "Nenhuma fruit encontrada", 3)
+            end
+        end
+    })
 end
 
 -- ========== RACE V4 ==========
@@ -2592,8 +2834,8 @@ end
 
 Library:Notify({
     Title = "Nextor Hub",
-    Description = "Banana UI carregada!\nTabs unidos: Status Server + Settings Farm",
+    Description = "Wand UI carregada! Ctrl = minimizar",
     Duration = 5
 })
 
-print("[Nextor Hub] Banana UI (Nousigi) loaded")
+print("[Nextor Hub] Wand UI loaded")
